@@ -1,0 +1,118 @@
+Sub ListFilesInSpecificFolder()
+
+Dim rowNum As Long
+Dim fso As Object
+Dim folder As Object
+Dim configSheetName As String
+
+configSheetName = "Variables"
+
+' Set all the variables
+Dim folderPath As String
+folderPath = Sheets(configSheetName).Range("B1")
+
+Dim sheetName As String
+sheetName = Sheets(configSheetName).Range("B2")
+
+Dim keyWords As String
+keyWords = Sheets(configSheetName).Range("B3")
+
+
+' Initialize folder as VBA Object, check if folder is present oe accessible
+Set fso = CreateObject("Scripting.FileSystemObject")
+On Error GoTo ErrorHandlerFolder
+MsgBox folderPath
+Set folder = fso.GetFolder(folderPath)
+rowNum = 2
+'MsgBox rowNum
+
+' Reset Error Handling
+On Error GoTo 0
+
+'Check if sheet already exists
+Dim ws As Worksheet
+On Error Resume Next
+Set ws = ThisWorkbook.Sheets(sheetName)
+On Error GoTo 0
+
+If ws Is Nothing Then
+ThisWorkbook.Sheets.Add(After:=Sheets(Sheets.Count)).Name = sheetName
+Else
+MsgBox "Sheet " & sheetName & " already exists.", vbExclamation
+End If
+
+' Clear previous data in sheet
+Sheets(sheetName).Cells.ClearContents
+Sheets(sheetName).Range("A1:D1").Value = Array("File Name", "File Path", "Date Created", "Date Last Modified")
+
+' Reset Error Handling
+On Error GoTo 0
+
+' Start listing all files
+Call ListFilesRecursive(folder, rowNum, sheetName, keyWords)
+
+
+MsgBox "List files completed.", vbInformation
+
+' Sort the sheets
+Call SortSheets
+
+Exit Sub
+
+
+ErrorHandlerFolder:
+MsgBox "Error accessing folder, please check folder path, folder permission or connection."
+
+
+
+End Sub
+
+
+Sub ListFilesRecursive(ByVal folder As Object, ByRef rowNum As Long, sheetName As String, keyWords As String)
+Dim fileItem As Object
+Dim subfolder As Object
+
+
+For Each fileItem In folder.Files
+    If InStr(1, fileItem.Name, sheetName, vbTextCompare) > 0 Then
+    ' If InStr(1, fileItem.Name, keyWords, vbTextCompare) > 0 Then
+        Sheets(sheetName).Cells(rowNum, 1).Value = fileItem.Name
+        Sheets(sheetName).Cells(rowNum, 2).Value = fileItem.Path
+        Sheets(sheetName).Cells(rowNum, 3).Value = fileItem.DateCreated
+        Sheets(sheetName).Cells(rowNum, 4).Value = fileItem.DateLastModified
+        rowNum = rowNum + 1
+    End If
+Next fileItem
+
+For Each subfolder In folder.Subfolders
+    Call ListFilesRecursive(subfolder, rowNum, sheetName, keyWords)
+Next subfolder
+
+
+End Sub
+
+
+Sub SortSheets()
+
+Dim sheetCount As Integer
+Dim x, y As Integer
+
+sheetCount = ActiveWorkbook.Sheets.Count
+
+' If only 2 sheets, exit sub
+If sheetCount = 1 Then Exit Sub
+
+' if more than 2 sheets, then sort sheets
+For x = 1 To sheetCount - 1
+    For y = x + 1 To sheetCount
+        If Sheets(y).Name < Sheets(x).Name Then
+        MsgBox Sheets(x).Name
+            Sheets(y).Move Before:=Sheets(x)
+        End If
+    Next y
+Next x
+
+
+End Sub
+
+
